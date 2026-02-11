@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: stress_postgres
+    environment:
+      POSTGRES_USER: stress_user
+      POSTGRES_PASSWORD: stress_password
+      POSTGRES_DB: stress_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5438:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stress_user -d stress_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    # Configuración agresiva para maximizar I/O
+    command: >
+      postgres
+      -c fsync=on
+      -c synchronous_commit=on
+      -c full_page_writes=on
+      -c checkpoint_timeout=30s
+      -c max_wal_size=256MB
+      -c min_wal_size=64MB
+      -c wal_level=replica
+      -c shared_buffers=128MB
+
+  api:
+    build: .
+    container_name: stress_api
+    environment:
+      DATABASE_URL: postgresql+asyncpg://stress_user:stress_password@db:5432/stress_db
+      DATABASE_URL_SYNC: postgresql://stress_user:stress_password@db:5432/stress_db
+      STRESS_AUTO_START: "true"
+      STRESS_WORKERS: "2"
+      STRESS_BATCH_SIZE: "1000"
+      STRESS_CLEANUP_THRESHOLD: "100000"
+      STRESS_CLEANUP_KEEP: "1000"
+    ports:
+      - "8008:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: never
+
+volumes:
+  postgres_data:
