@@ -45,7 +45,6 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    restart: never
 
 volumes:
   postgres_data:
